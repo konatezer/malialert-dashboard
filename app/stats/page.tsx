@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
-import { BarChart3, AlertTriangle, Siren, Grid3X3 } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
 import { StatsCharts } from '@/components/stats-charts';
-import { Alert, Category } from '@/lib/types';
+import { StatsHeatmap } from '@/components/stats-heatmap';
+import { Card, CardContent } from '@/components/ui/card';
 import { adminFetch } from '@/lib/api';
+import { Alert, Category } from '@/lib/types';
+import { AlertTriangle, BarChart3, Grid3X3, Siren } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 
 export default function StatsPage() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -82,6 +83,9 @@ export default function StatsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Heatmap */}
+      {!loading && alerts.length > 0 && <StatsHeatmap alerts={alerts} />}
 
       {/* Charts */}
       {loading ? (

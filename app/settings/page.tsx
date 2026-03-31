@@ -1,25 +1,72 @@
 'use client';
 
-import { useState } from 'react';
-import { Shield, Eye, Ban, Gauge } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Switch } from '@/components/ui/switch';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { adminFetch } from '@/lib/api';
+import { Ban, Check, Eye, Gauge, Loader2, Shield } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+
+type ConfigMap = Record<string, Record<string, unknown>>;
 
 export default function SettingsPage() {
+  const [configs, setConfigs] = useState<ConfigMap>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  const fetchConfigs = useCallback(async () => {
+    try {
+      const data = await adminFetch<{ key: string; value: Record<string, unknown> }[]>('/api/v1/moderation/config');
+      const map: ConfigMap = {};
+      data.forEach((c) => { map[c.key] = c.value; });
+      setConfigs(map);
+    } catch {
+      // fallback to defaults
+    }
+    setLoading(false);
+  }, []);
+
+  useEffect(() => { fetchConfigs(); }, [fetchConfigs]);
+
+  const saveConfig = async (key: string, value: Record<string, unknown>) => {
+    setSaving(key);
+    try {
+      await adminFetch(`/api/v1/moderation/config/${key}`, { method: 'PUT', body: { value } });
+      setConfigs((prev) => ({ ...prev, [key]: value }));
+      setSaved(key);
+      setTimeout(() => setSaved(null), 2000);
+    } catch {
+      // silently fail
+    }
+    setSaving(null);
+  };
+
+  const neutralMode = (configs.neutral_mode?.enabled as boolean) ?? true;
+  const credThresholds = configs.credibility_thresholds ?? { hidden: 0, unverified: 2, probable: 5 };
+  const suspThresholds = configs.suspension_thresholds ?? { false_alerts_limit: 3 };
+  const visibilityRadius = configs.default_visibility_radius_km ?? { radius: 50 };
+
   const [politicalNeutrality, setPoliticalNeutrality] = useState(true);
+  const [hiddenThreshold, setHiddenThreshold] = useState('0');
+  const [unverifiedThreshold, setUnverifiedThreshold] = useState('2');
+  const [probableThreshold, setProbableThreshold] = useState('5');
+  const [falseAlertsLimit, setFalseAlertsLimit] = useState('3');
+  const [rateLimit, setRateLimit] = useState('5');
 
-  // Credibility thresholds
-  const [hiddenThreshold, setHiddenThreshold] = useState('10');
-  const [unverifiedThreshold, setUnverifiedThreshold] = useState('30');
-  const [probableThreshold, setProbableThreshold] = useState('60');
-
-  // Anti-abuse
-  const [falseAlertsLimit, setFalseAlertsLimit] = useState('5');
-  const [rateLimit, setRateLimit] = useState('10');
+  useEffect(() => {
+    if (!loading) {
+      setPoliticalNeutrality(neutralMode);
+      setHiddenThreshold(String(credThresholds.hidden ?? 0));
+      setUnverifiedThreshold(String(credThresholds.unverified ?? 2));
+      setProbableThreshold(String(credThresholds.probable ?? 5));
+      setFalseAlertsLimit(String(suspThresholds.false_alerts_limit ?? 3));
+      setRateLimit(String(visibilityRadius.radius ?? 50));
+    }
+  }, [loading]);
 
   return (
     <div className="space-y-6">
@@ -60,8 +107,14 @@ export default function SettingsPage() {
                 onCheckedChange={setPoliticalNeutrality}
               />
             </div>
-            <Button variant="outline" size="sm" className="w-full">
-              Sauvegarder
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              disabled={saving === 'neutral_mode'}
+              onClick={() => saveConfig('neutral_mode', { enabled: politicalNeutrality })}
+            >
+              {saving === 'neutral_mode' ? <Loader2 className="h-4 w-4 animate-spin" /> : saved === 'neutral_mode' ? <><Check className="h-4 w-4 mr-1" /> Sauvegardé</> : 'Sauvegarder'}
             </Button>
           </CardContent>
         </Card>
@@ -121,8 +174,18 @@ export default function SettingsPage() {
                 />
               </div>
             </div>
-            <Button variant="outline" size="sm" className="w-full">
-              Sauvegarder
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              disabled={saving === 'credibility_thresholds'}
+              onClick={() => saveConfig('credibility_thresholds', {
+                hidden: Number(hiddenThreshold),
+                unverified: Number(unverifiedThreshold),
+                probable: Number(probableThreshold),
+              })}
+            >
+              {saving === 'credibility_thresholds' ? <Loader2 className="h-4 w-4 animate-spin" /> : saved === 'credibility_thresholds' ? <><Check className="h-4 w-4 mr-1" /> Sauvegardé</> : 'Sauvegarder'}
             </Button>
           </CardContent>
         </Card>
@@ -167,8 +230,16 @@ export default function SettingsPage() {
                 />
               </div>
             </div>
-            <Button variant="outline" size="sm" className="w-full">
-              Sauvegarder
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full"
+              disabled={saving === 'suspension_thresholds'}
+              onClick={() => saveConfig('suspension_thresholds', {
+                false_alerts_limit: Number(falseAlertsLimit),
+              })}
+            >
+              {saving === 'suspension_thresholds' ? <Loader2 className="h-4 w-4 animate-spin" /> : saved === 'suspension_thresholds' ? <><Check className="h-4 w-4 mr-1" /> Sauvegardé</> : 'Sauvegarder'}
             </Button>
           </CardContent>
         </Card>
